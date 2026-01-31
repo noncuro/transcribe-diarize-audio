@@ -1,0 +1,40 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# macOS
+.DS_Store
+*.swp
+*~
+
+# IDE
+.idea/
+.vscode/
+*.sublime-*
+
+# Credentials (never commit these!)
+*.json
+!package.json
+credentials/
+secrets/
+
+# Test outputs
+*.txt
+!README.txt
+
+# Logs
+*.log
+local_traces/
