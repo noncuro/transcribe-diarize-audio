@@ -2,6 +2,10 @@
 
 A macOS tool for transcribing audio with automatic speaker identification.
 
+## Maintenance
+
+**Keep `CLAUDE.md` and `README.md` in sync with code changes.** When adding or modifying features, update both files to reflect the current state of the project.
+
 ## Architecture
 
 ```
@@ -19,9 +23,16 @@ Words with timing           Speaker segments
               ↓
     Raw transcript: "SPEAKER_00", "SPEAKER_01"
               ↓
-    [AI Speaker Identification]
+    [Audio clip extraction per speaker]
               ↓
-    [User confirms via dialog]
+    [Voiceprint matching against ~/.voiceprints/]
+              ↓
+    [AI name guessing from transcript context]
+              ↓
+    [Per-speaker dialog: play clip + confirm name]
+    (Skip cycles through additional clips before giving up)
+              ↓
+    [Save voiceprints for confirmed speakers]
               ↓
     [Save .txt with real names]
 ```
@@ -32,7 +43,9 @@ Words with timing           Speaker segments
 |------|---------|
 | `transcribe.py` | Main entry point - CLI and Automator integration |
 | `standalone_transcript.py` | Core pipeline - upload, transcribe, diarize, merge |
-| `speaker_identifier.py` | AI conversation to identify speakers from transcript |
+| `speaker_identifier.py` | Per-speaker audio clip + AI guess identification with dialog loop |
+| `audio_clips.py` | Audio clip extraction (ffmpeg) and playback (afplay) per speaker |
+| `voiceprints.py` | Speaker voice embedding extraction, storage, and matching (SpeechBrain ECAPA-TDNN) |
 | `menubar_status.py` | macOS menu bar progress indicator (rumps) |
 | `ui_dialogs.py` | AppleScript dialogs for user interaction |
 | `transcription.py` | AssemblyAI API wrapper |
@@ -57,12 +70,41 @@ async def process_audio_to_transcript(audio_path, progress_callback) -> Transcri
 
 ### `speaker_identifier.py`
 
-Interactive AI conversation for speaker identification:
+Hybrid speaker identification with three signal sources:
 
-- Uses GPT-5.2 to analyze transcript for names/context
-- Shows concise quotes per speaker (limited to 2000 chars for AppleScript dialog)
-- User provides corrections in natural language ("02=John, 03=Sarah")
-- Structured output (Pydantic) extracts final mappings
+1. **Voiceprint matching** — compares speaker audio clips against stored embeddings in `~/.voiceprints/`
+2. **AI name guessing** — GPT-5.2 analyzes transcript for names, introductions, context clues
+3. **Audio clip playback** — user hears each speaker and confirms/corrects the pre-filled name
+
+Dialog flow per speaker:
+- Plays best audio clip, shows voiceprint match and/or AI guess
+- **Next** → confirm name and move on
+- **Play Again** → replay the same clip
+- **Skip** → try next available clip for this speaker; if no more clips, offer "keep as Unknown?" prompt
+- **Cancel** → accept AI guesses for remaining speakers
+
+After confirmation, voiceprint embeddings are saved for future recognition.
+
+Falls back to a conversation-based loop if audio clips aren't available.
+
+### `audio_clips.py`
+
+Audio clip extraction and playback:
+- `select_best_segment()` — picks best single segment (closest to 6s, >= 2s, skips intro)
+- `select_ranked_segments()` — returns all segments ranked by quality (for skip-to-next-clip)
+- `extract_clip()` — extracts clip via ffmpeg with fade in/out, supports multiple clips per speaker
+- `extract_all_clips()` — parallel extraction for all speakers
+- `play_clip()` / `stop_playback()` — non-blocking afplay
+
+### `voiceprints.py`
+
+Speaker voice print storage and matching using SpeechBrain ECAPA-TDNN (192-dim embeddings):
+- **Graceful degradation** — works without speechbrain/torch installed (`is_available()` check)
+- **Lazy model loading** — loads on first use, cached as module singleton
+- **Storage** — `~/.voiceprints/<SpeakerName>/001.npy` with `meta.json`, FIFO limit of 10 per speaker
+- **Matching** — cosine similarity against averaged stored embeddings, threshold 0.70 (0.75 for "high confidence")
+- `match_clips()` — high-level: extract + match for all speakers
+- `save_confirmed_embeddings()` — saves embeddings after user confirmation (skips Unknown/raw labels)
 
 ### `merge_transcript_diarization.py`
 
@@ -102,16 +144,25 @@ Uses `rumps` library:
 - Signed URLs: 24-hour expiration by default
 - Path format: `uploads/YYYY/MM/DD/uuid-filename.ext`
 
+### SpeechBrain ECAPA-TDNN (voiceprints.py)
+
+- Model: `speechbrain/spkrec-ecapa-voxceleb` from HuggingFace
+- Install from develop branch: `pip install git+https://github.com/speechbrain/speechbrain.git@develop`
+- Also requires `torchcodec` for torchaudio 2.10+ audio I/O
+- Output: 192-dim float32 speaker embeddings
+- Cached to `~/.cache/speechbrain/spkrec-ecapa-voxceleb`
+
 ## Configuration
 
 All settings via environment variables (`.env` file):
 
 ```python
 # settings.py - Pydantic Settings
-gcs_bucket: str          # GCS bucket name
-assemblyai_api_key: str  # AssemblyAI API key
-pyannote_api_key: str    # Pyannote.ai API key
-openai_api_key: str      # OpenAI API key (for speaker guessing)
+gcs_bucket: str            # GCS bucket name
+assemblyai_api_key: str    # AssemblyAI API key
+pyannote_api_key: str      # Pyannote.ai API key
+openai_api_key: str        # OpenAI API key (for speaker guessing)
+voiceprint_dir: str        # Voiceprint storage path (default: ~/.voiceprints)
 ```
 
 ## Extending
@@ -137,6 +188,15 @@ speaker_identifier_agent = Agent(
 
 Edit `SPEAKER_IDENTIFIER_INSTRUCTIONS` in `speaker_identifier.py`.
 
+### Adjusting voiceprint matching thresholds
+
+Edit `voiceprints.py`:
+```python
+SIMILARITY_THRESHOLD = 0.70    # Minimum to consider a match
+STRONG_MATCH_THRESHOLD = 0.75  # "High confidence" label
+MAX_PRINTS_PER_SPEAKER = 10    # FIFO limit per speaker
+```
+
 ## Dependencies
 
 - `assemblyai` - Transcription API
@@ -145,3 +205,6 @@ Edit `SPEAKER_IDENTIFIER_INSTRUCTIONS` in `speaker_identifier.py`.
 - `pydantic-settings` - Configuration
 - `openai-agents` - AI agent framework
 - `rumps` - macOS menu bar
+- `speechbrain` (optional) - Speaker embeddings (ECAPA-TDNN)
+- `torchcodec` (optional) - Audio I/O for torchaudio 2.10+
+- `numpy` (optional) - Embedding storage/computation

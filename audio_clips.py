@@ -73,16 +73,57 @@ def select_best_segment(
     return best_seg
 
 
+def select_ranked_segments(
+    speaker: str,
+    segments: List[dict],
+) -> List[dict]:
+    """Return all candidate segments for a speaker, ranked best-first.
+
+    Same quality criteria as select_best_segment but returns the full ranked
+    list so callers can cycle through alternatives.
+    """
+    speaker_segments = [s for s in segments if s["speaker"] == speaker]
+    if not speaker_segments:
+        return []
+
+    with_duration = []
+    for seg in speaker_segments:
+        duration = seg["end"] - seg["start"]
+        with_duration.append((seg, duration))
+
+    # Preferred: >= 2s and not in first 5s
+    preferred = [
+        (seg, dur) for seg, dur in with_duration
+        if dur >= MIN_SEGMENT_DURATION and seg["start"] >= SKIP_INTRO_SECONDS
+    ]
+    if not preferred:
+        preferred = [
+            (seg, dur) for seg, dur in with_duration
+            if dur >= MIN_SEGMENT_DURATION
+        ]
+    if not preferred:
+        preferred = with_duration
+
+    # Sort by closeness to target duration (best first)
+    preferred.sort(key=lambda x: abs(x[1] - TARGET_DURATION))
+    return [seg for seg, _ in preferred]
+
+
 async def extract_clip(
     audio_path: Path,
     speaker: str,
     segment: dict,
     output_dir: Path,
+    clip_index: int = 0,
 ) -> Optional[SpeakerClip]:
     """Extract a short audio clip for a speaker using ffmpeg.
 
     If the segment is longer than target duration, takes a window from the middle.
     Applies fade in/out for smooth edges.
+
+    Args:
+        clip_index: Used to generate unique filenames when extracting multiple
+                    clips for the same speaker.
     """
     start = segment["start"]
     duration = segment["end"] - segment["start"]
@@ -93,7 +134,8 @@ async def extract_clip(
         start = start + offset
         duration = TARGET_DURATION
 
-    output_path = output_dir / f"{speaker}.wav"
+    suffix = f"_{clip_index}" if clip_index > 0 else ""
+    output_path = output_dir / f"{speaker}{suffix}.wav"
 
     cmd = [
         "ffmpeg", "-y",

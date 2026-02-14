@@ -5,8 +5,10 @@ A macOS tool that transcribes audio files with automatic speaker identification.
 ## Features
 
 - **Parallel processing**: Transcription and speaker diarization run concurrently
+- **Audio clip playback**: Hear each speaker's voice during identification
+- **Voice print matching**: Remembers speaker voices across sessions using SpeechBrain ECAPA-TDNN embeddings stored in `~/.voiceprints/`
 - **AI speaker identification**: Analyzes transcript for names, introductions, and context clues
-- **Interactive confirmation**: Review and correct speaker names via dialog
+- **Interactive confirmation**: Per-speaker dialogs with clip playback, voice match confidence, and AI guess. Skip cycles through additional clips before falling back to "keep as Unknown?"
 - **Menu bar progress**: Shows processing status in macOS menu bar
 - **Finder integration**: Right-click any audio file to transcribe
 
@@ -14,11 +16,13 @@ A macOS tool that transcribes audio files with automatic speaker identification.
 
 - macOS 12+
 - Python 3.11+
+- ffmpeg (`brew install ffmpeg`) - for audio clip extraction
 - API keys for:
   - [AssemblyAI](https://www.assemblyai.com/) - transcription
   - [Pyannote.ai](https://www.pyannote.ai/) - speaker diarization
   - [Google Cloud Storage](https://cloud.google.com/storage) - temporary file hosting
   - [OpenAI](https://platform.openai.com/) - speaker name guessing
+- Optional: SpeechBrain for voice print matching (tool works without it)
 
 ## Installation
 
@@ -139,9 +143,12 @@ thanks sarah i have a few updates on the project
 2. **Transcribe**: AssemblyAI generates word-level transcript
 3. **Diarize**: Pyannote.ai identifies speaker segments
 4. **Merge**: Words assigned to speakers by temporal overlap
-5. **Identify**: AI analyzes transcript for speaker names
-6. **Confirm**: User reviews/corrects names via dialog
-7. **Save**: Final transcript with names saved to file
+5. **Extract clips**: Best audio segment per speaker extracted via ffmpeg
+6. **Match voiceprints**: Compare clips against stored voice embeddings in `~/.voiceprints/`
+7. **AI guess**: GPT analyzes transcript for names and context clues
+8. **Confirm**: Per-speaker dialog plays clip, shows voice match + AI guess, user confirms name. Skip tries more clips before falling back to Unknown
+9. **Save voiceprints**: Confirmed speaker embeddings saved for future recognition
+10. **Save transcript**: Final transcript with names saved to `.txt` file
 
 ## License
 

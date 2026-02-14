@@ -314,7 +314,10 @@ async def _run_audio_clip_identification(
     raw_segments: List[dict],
 ) -> Dict[str, str]:
     """Per-speaker audio clip playback with AI guess hybrid flow."""
-    from audio_clips import extract_all_clips, play_clip, stop_playback, cleanup_clips
+    from audio_clips import (
+        extract_all_clips, extract_clip, select_ranked_segments,
+        play_clip, stop_playback, cleanup_clips,
+    )
 
     print("\nIdentifying speakers with audio clips + AI analysis...")
 
@@ -330,6 +333,17 @@ async def _run_audio_clip_identification(
 
     # Run voiceprint matching against stored prints (needs clip .wav files)
     voiceprint_matches = await _get_voiceprint_matches(clips)
+
+    # Pre-compute ranked segments for each speaker (for skip → next clip)
+    ranked_segments: Dict[str, List[dict]] = {}
+    for speaker in speaker_labels:
+        ranked_segments[speaker] = select_ranked_segments(speaker, raw_segments)
+
+    # Track which segment index we're on per speaker (0 = already shown)
+    segment_index: Dict[str, int] = {s: 0 for s in speaker_labels}
+
+    # Get clips dir from an existing clip (for extracting additional clips)
+    clips_dir = next(iter(clips.values())).clip_path.parent
 
     confirmed_mappings: Dict[str, str] = {}
     sorted_labels = sorted(speaker_labels)
@@ -358,6 +372,9 @@ async def _run_audio_clip_identification(
             if seg_duration < 1.0:
                 brief_note = " (brief interjections only)"
 
+            num_available = len(ranked_segments.get(speaker, []))
+            clip_label = f" (clip 1 of {num_available})" if num_available > 1 else ""
+
             message_parts = [f"Speaker {i + 1} of {total}: {speaker}{brief_note}"]
 
             # Show voiceprint match info
@@ -373,14 +390,14 @@ async def _run_audio_clip_identification(
                 message_parts.append(f"AI guess: {ai_guess}")
 
             message_parts.append(f'\nSample: "{quote}"')
-            message_parts.append("Listening to audio clip...")
+            message_parts.append(f"Listening to audio clip...{clip_label}")
             message = "\n".join(message_parts)
 
             # Play clip in background
             if clip:
                 playback_proc = await play_clip(clip)
 
-            # Show dialog — loop for "Play Again"
+            # Show dialog — loop for "Play Again" and "Skip" (try next clip)
             while True:
                 button, text = show_speaker_dialog(
                     message,
@@ -393,10 +410,61 @@ async def _run_audio_clip_identification(
                     if clip:
                         playback_proc = await play_clip(clip)
                     continue
+
                 elif button == "Skip":
                     await stop_playback(playback_proc)
-                    confirmed_mappings[speaker] = speaker  # Keep original label
+
+                    # Try the next available segment for this speaker
+                    segment_index[speaker] += 1
+                    seg_idx = segment_index[speaker]
+                    available = ranked_segments.get(speaker, [])
+
+                    if seg_idx < len(available):
+                        # Extract and play the next clip
+                        next_seg = available[seg_idx]
+                        new_clip = await extract_clip(
+                            audio_path, speaker, next_seg, clips_dir,
+                            clip_index=seg_idx,
+                        )
+                        if new_clip:
+                            clip = new_clip
+                            clips[speaker] = new_clip  # Update for cleanup + voiceprint
+                            playback_proc = await play_clip(clip)
+
+                            # Update message with new clip number
+                            clip_num = seg_idx + 1
+                            message_parts_updated = [
+                                f"Speaker {i + 1} of {total}: {speaker}{brief_note}",
+                            ]
+                            if vp_best:
+                                message_parts_updated.append(
+                                    f"Voice match: {vp_best.speaker_name} ({confidence_pct}% {confidence_label})"
+                                )
+                            if ai_guess and (not vp_best or ai_guess != vp_best.speaker_name):
+                                message_parts_updated.append(f"AI guess: {ai_guess}")
+                            message_parts_updated.append(f'\nSample: "{quote}"')
+                            message_parts_updated.append(
+                                f"Listening to audio clip... (clip {clip_num} of {num_available})"
+                            )
+                            message = "\n".join(message_parts_updated)
+                            continue
+                        else:
+                            # Extraction failed — fall through to "no more clips"
+                            pass
+
+                    # No more clips available — ask to keep as Unknown or name
+                    no_more_button, no_more_text = show_speaker_dialog(
+                        f"No more clips for {speaker}.\n\n"
+                        f"Enter a name or leave empty to keep as Unknown.",
+                        default_name=default_name,
+                        title=f"Speaker {i + 1}/{total}: {speaker} — No more clips",
+                    )
+                    if no_more_text.strip():
+                        confirmed_mappings[speaker] = no_more_text.strip()
+                    else:
+                        confirmed_mappings[speaker] = "Unknown"
                     break
+
                 elif button == "Next":
                     await stop_playback(playback_proc)
                     name = text.strip() if text.strip() else speaker
