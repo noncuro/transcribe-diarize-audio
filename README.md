@@ -8,7 +8,7 @@ A macOS tool that transcribes audio files with automatic speaker identification.
 - **Audio clip playback**: Hear each speaker's voice during identification
 - **Voice print matching**: Remembers speaker voices across sessions using SpeechBrain ECAPA-TDNN embeddings stored in `~/.voiceprints/`
 - **AI speaker identification**: Analyzes transcript for names, introductions, and context clues
-- **Interactive confirmation**: Per-speaker dialogs with clip playback, voice match confidence, and AI guess. Skip cycles through additional clips before falling back to "keep as Unknown?"
+- **Interactive confirmation**: Per-speaker dialogs with clip navigation (◀ Prev / Next ▶), voice match confidence, AI guess, and speech time stats. Confirm with empty name = Unknown
 - **Menu bar progress**: Shows processing status in macOS menu bar
 - **Finder integration**: Right-click any audio file to transcribe
 
@@ -146,7 +146,7 @@ thanks sarah i have a few updates on the project
 5. **Extract clips**: Best audio segment per speaker extracted via ffmpeg
 6. **Match voiceprints**: Compare clips against stored voice embeddings in `~/.voiceprints/`
 7. **AI guess**: GPT analyzes transcript for names and context clues
-8. **Confirm**: Per-speaker dialog plays clip, shows voice match + AI guess, user confirms name. Skip tries more clips before falling back to Unknown
+8. **Confirm**: Per-speaker dialog with ◀ Prev / Next ▶ clip navigation, voice match, AI guess, speech time. Confirm with name or leave empty for Unknown
 9. **Save voiceprints**: Confirmed speaker embeddings saved for future recognition
 10. **Save transcript**: Final transcript with names saved to `.txt` file
 

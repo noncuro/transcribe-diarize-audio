@@ -77,11 +77,11 @@ Hybrid speaker identification with three signal sources:
 3. **Audio clip playback** — user hears each speaker and confirms/corrects the pre-filled name
 
 Dialog flow per speaker:
-- Plays best audio clip, shows voiceprint match and/or AI guess
-- **Next** → confirm name and move on
-- **Play Again** → replay the same clip
-- **Skip** → try next available clip for this speaker; if no more clips, offer "keep as Unknown?" prompt
-- **Cancel** → accept AI guesses for remaining speakers
+- Shows speech time (m:ss, % of audio), voiceprint match, AI guess, sample quote
+- Plays best audio clip, shows "clip X of Y"
+- **◀ Prev** / **Next ▶** → navigate between clips (lazy extraction, cached)
+- **Confirm** → accept text field name; empty = "Unknown"
+- At clip boundaries, Prev/Next replays current clip
 
 After confirmation, voiceprint embeddings are saved for future recognition.
 
