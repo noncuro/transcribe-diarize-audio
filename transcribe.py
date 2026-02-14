@@ -103,6 +103,8 @@ async def process_single_file(audio_path: Path) -> None:
         confirmed_names = await run_interactive_identification(
             result.merged_text,
             list(result.speaker_labels.keys()),
+            audio_path=audio_path,
+            raw_segments=result.raw_segments,
         )
 
         # Restart menubar for saving

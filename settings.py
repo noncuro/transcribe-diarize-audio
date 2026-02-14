@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     openai_api_key: str = Field(alias="OPENAI_API_KEY")
     anthropic_api_key: Optional[str] = Field(default=None, alias="ANTHROPIC_API_KEY")
 
+    # Voiceprint storage
+    voiceprint_dir: str = Field(default="~/.voiceprints", alias="VOICEPRINT_DIR")
+
     model_config = SettingsConfigDict(
         env_file=".env",
         populate_by_name=True,
