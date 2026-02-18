@@ -1,0 +1,21 @@
+# Environment
+.env
+.env.local
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Working directory
+.working/
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/

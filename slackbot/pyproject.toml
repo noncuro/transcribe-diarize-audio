@@ -1,0 +1,44 @@
+[project]
+name = "transcribe-slackbot"
+version = "0.1.0"
+description = "Slack bot for audio transcription with speaker diarization and meeting notes"
+requires-python = ">=3.13"
+dependencies = [
+    # Slack
+    "slack-bolt>=1.20.0",
+    "slack-sdk>=3.33.0",
+
+    # Web framework (HTTP mode)
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+
+    # CLI
+    "typer>=0.15.0",
+
+    # HTTP client (Slack file downloads + Pyannote API)
+    "aiohttp>=3.9.0",
+
+    # Transcription
+    "assemblyai>=0.23.0",
+
+    # Google Cloud Storage
+    "google-cloud-storage>=2.14.0",
+
+    # Configuration
+    "pydantic>=2.6.0",
+    "pydantic-settings>=2.2.0",
+    "python-dotenv>=1.0.0",
+
+    # AI agents (speaker guessing + meeting notes)
+    "openai-agents[litellm]>=0.0.10",
+
+    # Voiceprint embeddings (optional heavy deps)
+    "numpy>=1.24.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["slackbot"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

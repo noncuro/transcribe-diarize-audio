@@ -208,3 +208,113 @@ MAX_PRINTS_PER_SPEAKER = 10    # FIFO limit per speaker
 - `speechbrain` (optional) - Speaker embeddings (ECAPA-TDNN)
 - `torchcodec` (optional) - Audio I/O for torchaudio 2.10+
 - `numpy` (optional) - Embedding storage/computation
+
+---
+
+## Slack Bot
+
+A multi-user Slack bot (`slackbot/`) that wraps the full transcription + meeting notes pipeline for use via Slack. Each user configures their own personal context, meeting types, and prompt templates via `/transcribe-settings`.
+
+See `slackbot/CLAUDE.md` for full architectural details.
+
+### Trigger
+
+- React with :studio_microphone: on a message with an audio file
+- @mention the bot in a thread with an audio file
+- DM an audio file directly to the bot (auto-processes)
+
+### Flow
+
+The pipeline runs in two phases. Phase 1 always runs (transcribe + speaker ID). If any speakers are unknown, the bot **pauses and asks the user to identify them** before continuing. Speaker corrections and meeting type overrides are natural language — just reply in the thread.
+
+```
+Audio file in Slack
+→ 👀 → 🎧 Transcribe+Diarize → Speaker ID (voiceprints+AI)
+→ Post audio clips to thread
+→ All speakers identified?
+  YES → 📝 Load user prefs → Classify type → Generate notes → ✅
+  NO  → 💬 "I couldn't identify SPEAKER_01..."
+      → User replies: "That's Ashley"
+      → 📝 Load user prefs → Classify type → Generate notes → ✅
+→ User can correct names or change meeting type by replying in thread
+```
+
+### Services
+
+| Service | Purpose | Railway Config |
+|---------|---------|----------------|
+| Main Slackbot | Audio pipeline + Slack events + preferences | `python:3.13-slim`, port 3000 |
+| Voiceprint Service | SpeechBrain embedding extraction | `python:3.12-slim` + CPU PyTorch, port 8000, scale-to-zero |
+
+### Structure
+
+| File | Purpose |
+|------|---------|
+| `slackbot/main.py` | Typer CLI: `dev` (Socket Mode) and `serve` (HTTP/Railway) |
+| `slackbot/app.py` | AsyncApp event handlers + slash command registration |
+| `slackbot/config.py` | Settings + bootstrap (env vars + sys.path for parent imports) |
+| `slackbot/pipeline.py` | Two-phase pipeline + correction/override parsing |
+| `slackbot/preferences.py` | GCS-backed per-user preferences (personal context + meeting types) |
+| `slackbot/settings_modal.py` | `/transcribe-settings` slash command + multi-view modal |
+| `slackbot/speaker_id.py` | Headless speaker ID (voiceprints + AI guessing, no dialogs) |
+| `slackbot/voiceprint_store.py` | GCS-backed voiceprint storage (HTTP service for embeddings) |
+| `slackbot/notes_generator.py` | Dynamic meeting notes via Claude Opus 4.6 (per-user prefs) |
+| `slackbot/slack_messages.py` | Emoji reactions, file uploads, message formatting |
+| `slackbot/task_store.py` | In-memory state store: pending corrections + completed results (24h TTL) |
+| `voiceprint-service/service.py` | FastAPI service for SpeechBrain ECAPA-TDNN embedding extraction |
+
+### Key Design Details
+
+- **Bootstrap order matters**: `config.py:bootstrap()` must set env vars and `sys.path` BEFORE any parent modules are imported (parent `settings.py:56` reads env vars at import time)
+- **Parent imports**: `standalone_transcript`, `speaker_identifier`, `audio_clips` are imported from the parent directory via `sys.path` (no longer imports `voiceprints` — uses HTTP service)
+- **Per-user preferences**: Each user's context, meeting types, and prompts stored on GCS at `preferences/<USER_ID>.json`
+- **Dynamic meeting type detection**: Classifies against the user's configured types (not hardcoded interview/non-interview)
+- **Natural language corrections + overrides**: GPT-5-mini parses both speaker corrections and meeting type overrides from thread replies
+- **Voiceprint service**: SpeechBrain/PyTorch runs in a separate Railway service to keep the main bot image lightweight
+
+### Running
+
+```bash
+cd slackbot/
+
+# Local development (Socket Mode, no public URL needed)
+uv run python -m slackbot.main dev
+
+# Production (HTTP mode for Railway)
+uv run python -m slackbot.main serve --port 3000
+```
+
+### Config
+
+Reads from `slackbot/.env` then falls back to parent `../.env`. Additional Slack-specific vars:
+- `SLACK_BOT_TOKEN` - Bot User OAuth Token
+- `SLACK_SIGNING_SECRET` - Request verification
+- `SLACK_APP_TOKEN` - Socket Mode only (dev)
+- `VOICEPRINT_SERVICE_URL` - Voiceprint service URL (optional)
+
+### Railway Deployment
+
+Project: `transcribe-slackbot` on Railway
+
+**Critical Railway requirements:**
+- App MUST listen on `$PORT` (Railway injects this env var) — do NOT hardcode port
+- Healthcheck timeout defaults to 300s; set via `railway.toml` or `RAILWAY_HEALTHCHECK_TIMEOUT_SEC`
+- `railway.toml` at repo root configures build (`dockerfilePath`) and deploy (healthcheck, restart)
+- GCS credentials: base64-encode the JSON key file → set as `GOOGLE_APPLICATION_CREDENTIALS_JSON`
+- `railway up --ci` for CI-mode deployment (build logs only, exits with status code)
+- `railway logs` / `railway logs --build` for debugging
+
+**Deploy commands:**
+```bash
+# Link to project
+railway link --project transcribe-slackbot --service transcribe-slackbot --environment production
+
+# Set env vars
+railway variables --set "KEY=VALUE" --skip-deploys
+
+# Deploy
+railway up
+
+# Check logs
+railway logs
+```
