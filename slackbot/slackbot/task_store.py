@@ -46,7 +46,6 @@ class ProcessingResult:
     meeting_type: str = ""
     transcript_file_id: Optional[str] = None
     notes_file_id: Optional[str] = None
-    notes_message_ts: Optional[str] = None
     created_at: float = field(default_factory=time.time)
 
 

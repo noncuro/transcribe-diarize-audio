@@ -23,7 +23,7 @@ from slack_sdk.web.async_client import AsyncWebClient
 from slackbot.config import settings, bootstrap
 from slackbot.slack_messages import (
     react, transition_status, upload_file, upload_audio_clip,
-    post_notes_inline, post_waiting_for_corrections, post_speaker_summary,
+    post_waiting_for_corrections, post_speaker_summary,
     post_error,
     EMOJI_SEEN, EMOJI_TRANSCRIBING, EMOJI_WAITING,
     EMOJI_GENERATING, EMOJI_DONE, EMOJI_ERROR,
@@ -364,26 +364,13 @@ async def handle_post_correction(
     )
     result.transcript_file_id = new_transcript_file_id
 
-    # Update inline notes message
-    if result.notes_message_ts:
-        try:
-            await client.chat_update(
-                channel=channel_id,
-                ts=result.notes_message_ts,
-                text=notes_result.notes_markdown,
-            )
-        except Exception as e:
-            logger.warning(f"Failed to update notes message: {e}")
-            result.notes_message_ts = await post_notes_inline(
-                client, channel_id, thread_ts, notes_result.notes_markdown,
-            )
-
     # Upload new notes file
     new_notes_file_id = await upload_file(
         client, channel_id, thread_ts,
         content=notes_result.notes_markdown,
         filename="corrected_notes.md",
         title="Meeting Notes (corrected)",
+        initial_comment="\u2705 *Meeting notes updated with corrected speaker names*",
     )
     result.notes_file_id = new_notes_file_id
 
@@ -430,26 +417,13 @@ async def handle_type_override(
     result.notes_markdown = notes_result.notes_markdown
     result.meeting_type = notes_result.meeting_type
 
-    # Update inline notes message
-    if result.notes_message_ts:
-        try:
-            await client.chat_update(
-                channel=channel_id,
-                ts=result.notes_message_ts,
-                text=notes_result.notes_markdown,
-            )
-        except Exception as e:
-            logger.warning(f"Failed to update notes message: {e}")
-            result.notes_message_ts = await post_notes_inline(
-                client, channel_id, thread_ts, notes_result.notes_markdown,
-            )
-
     # Upload new notes file
     await upload_file(
         client, channel_id, thread_ts,
         content=notes_result.notes_markdown,
         filename="regenerated_notes.md",
         title=f"Meeting Notes (re-generated as {meeting_type_id})",
+        initial_comment=f"\U0001f504 *Meeting notes re-generated as {meeting_type_id}*",
     )
 
 
@@ -503,16 +477,13 @@ async def _complete_pipeline(
         initial_comment="\U0001f4c4 *Transcript*",
     )
 
-    # Post meeting notes inline + as .md file
-    notes_message_ts = await post_notes_inline(
-        client, channel_id, thread_ts, notes_result.notes_markdown,
-    )
-
+    # Upload meeting notes as .md file
     notes_file_id = await upload_file(
         client, channel_id, thread_ts,
         content=notes_result.notes_markdown,
         filename=Path(file_name).stem + "_notes.md",
         title="Meeting Notes",
+        initial_comment="\U0001f4dd *Meeting Notes*",
     )
 
     # Brief note about corrections
@@ -545,7 +516,6 @@ async def _complete_pipeline(
         meeting_type=notes_result.meeting_type,
         transcript_file_id=transcript_file_id,
         notes_file_id=notes_file_id,
-        notes_message_ts=notes_message_ts,
     ))
 
     # Cleanup temp audio file

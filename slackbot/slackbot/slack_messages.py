@@ -120,27 +120,6 @@ async def upload_audio_clip(
         logger.error(f"Failed to upload audio clip for {speaker_name}: {e}")
 
 
-async def post_notes_inline(
-    client: AsyncWebClient,
-    channel: str,
-    thread_ts: str,
-    notes_markdown: str,
-) -> Optional[str]:
-    """Post meeting notes as an inline message. Returns message timestamp."""
-    logger.info(f"Posting notes to channel={channel} thread_ts={thread_ts}")
-    try:
-        result = await client.chat_postMessage(
-            channel=channel,
-            thread_ts=thread_ts,
-            text=notes_markdown,
-            unfurl_links=False,
-            unfurl_media=False,
-        )
-        return result.get("ts")
-    except Exception as e:
-        logger.error(f"Failed to post notes inline: {e}")
-        return None
-
 
 async def post_waiting_for_corrections(
     client: AsyncWebClient,
