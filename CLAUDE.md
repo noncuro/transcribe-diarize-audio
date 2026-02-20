@@ -125,11 +125,12 @@ Uses `rumps` library:
 
 ## API Integration
 
-### AssemblyAI (transcription.py)
+### ElevenLabs Scribe V2 (transcription.py)
 
-- Endpoint: SDK-based (`assemblyai` package)
-- Config: `speaker_labels=False`, `language_code="en"`, `punctuate=False`
-- Output: Word-level timing with confidence scores
+- Endpoint: `POST https://api.elevenlabs.io/v1/speech-to-text`
+- Auth: `xi-api-key` header
+- Config: `model_id=scribe_v2`, `language_code=en`, `timestamps_granularity=word`, `cloud_storage_url` for audio input
+- Output: Word-level timing in seconds with logprob confidence (converted to 0–1 via `math.exp`)
 
 ### Pyannote.ai (pyannote.py)
 
@@ -159,7 +160,7 @@ All settings via environment variables (`.env` file):
 ```python
 # settings.py - Pydantic Settings
 gcs_bucket: str            # GCS bucket name
-assemblyai_api_key: str    # AssemblyAI API key
+elevenlabs_api_key: str    # ElevenLabs API key (Scribe V2)
 pyannote_api_key: str      # Pyannote.ai API key
 openai_api_key: str        # OpenAI API key (for speaker guessing)
 voiceprint_dir: str        # Voiceprint storage path (default: ~/.voiceprints)
@@ -199,8 +200,7 @@ MAX_PRINTS_PER_SPEAKER = 10    # FIFO limit per speaker
 
 ## Dependencies
 
-- `assemblyai` - Transcription API
-- `aiohttp` - Async HTTP for Pyannote
+- `aiohttp` - Async HTTP for ElevenLabs transcription and Pyannote
 - `google-cloud-storage` - GCS uploads
 - `pydantic-settings` - Configuration
 - `openai-agents` - AI agent framework

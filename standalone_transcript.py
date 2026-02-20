@@ -116,9 +116,6 @@ async def process_audio_to_transcript(
     )
 
     # Check for errors
-    if transcript_result.status.value == "error":
-        raise RuntimeError(f"Transcription failed: {transcript_result.error}")
-
     if diarization_result.status == "failed":
         raise RuntimeError(f"Diarization failed: {diarization_result.full_response}")
 

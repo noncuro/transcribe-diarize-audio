@@ -1,0 +1,24 @@
+# Core dependencies for transcribe-diarize-audio
+
+# Async HTTP (for ElevenLabs transcription and Pyannote API)
+aiohttp>=3.9.0
+certifi>=2024.0.0
+
+# Google Cloud Storage
+google-cloud-storage>=2.14.0
+
+# Configuration
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+python-dotenv>=1.0.0
+
+# AI Agent framework (for speaker identification)
+openai-agents[litellm]>=0.0.10
+
+# macOS menu bar
+rumps>=0.4.0
+
+# Speaker voiceprints (optional — tool degrades gracefully without these)
+speechbrain @ git+https://github.com/speechbrain/speechbrain.git@develop
+torchcodec>=0.10.0
+numpy>=1.24.0
