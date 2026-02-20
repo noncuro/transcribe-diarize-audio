@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import ssl
 from dataclasses import dataclass
 from typing import Optional, Dict, Any, List
 
 import aiohttp
+import certifi
 
 from settings import settings
 
@@ -37,10 +39,15 @@ class PyannoteClient:
 
     async def _get_session(self) -> aiohttp.ClientSession:
         if self._session is None:
-            self._session = aiohttp.ClientSession(headers={
-                "Authorization": f"Bearer {settings.pyannote_api_key}",
-                "Content-Type": "application/json",
-            })
+            ssl_context = ssl.create_default_context(cafile=certifi.where())
+            connector = aiohttp.TCPConnector(ssl=ssl_context)
+            self._session = aiohttp.ClientSession(
+                headers={
+                    "Authorization": f"Bearer {settings.pyannote_api_key}",
+                    "Content-Type": "application/json",
+                },
+                connector=connector,
+            )
         return self._session
 
     async def __aenter__(self) -> PyannoteClient:
