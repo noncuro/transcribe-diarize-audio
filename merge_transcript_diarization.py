@@ -10,8 +10,7 @@ def merge_diarization_with_transcript(diarization_segments, words):
         List of segments with speaker-attributed words and timing info
     """
 
-    # Convert word times to seconds for consistency
-    words_with_times = [(w.start / 1000, w.end / 1000, w) for w in words]
+    words_with_times = [(w.start, w.end, w) for w in words]
 
     # Assign each word to the most likely speaker
     word_assignments = []

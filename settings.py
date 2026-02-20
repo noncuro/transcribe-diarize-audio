@@ -14,7 +14,7 @@ class Settings(BaseSettings):
 
     Required environment variables:
     - GCS_BUCKET: Google Cloud Storage bucket for temporary audio uploads
-    - ASSEMBLYAI_API_KEY: AssemblyAI API key for transcription
+    - ELEVENLABS_API_KEY: ElevenLabs API key for Scribe V2 transcription
     - PYANNOTE_API_KEY: Pyannote.ai API key for speaker diarization
     - OPENAI_API_KEY: OpenAI API key for speaker identification
 
@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     )
 
     # API Keys
-    assemblyai_api_key: str = Field(alias="ASSEMBLYAI_API_KEY")
+    elevenlabs_api_key: str = Field(alias="ELEVENLABS_API_KEY")
     pyannote_api_key: str = Field(alias="PYANNOTE_API_KEY")
     openai_api_key: str = Field(alias="OPENAI_API_KEY")
     anthropic_api_key: Optional[str] = Field(default=None, alias="ANTHROPIC_API_KEY")
